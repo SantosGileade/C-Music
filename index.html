@@ -2476,43 +2476,53 @@ document.getElementById('confirmOkBtn').onclick=()=>{if(confirmCb)confirmCb();cl
    HOME — INDICADORES
    ===================================================================== */
 /* =====================================================================
-   COMEMORAÇÃO — 100 músicas no app (confetes, brilhos e uma piscada)
+   COMEMORAÇÃO — a cada 50 músicas no app (100, 150, 200...): confetes, brilhos e uma piscada
    ===================================================================== */
-// Cada aparelho vê a comemoração e só vê de novo depois de 1 hora (com o acervo em 100 ou 101 músicas).
-// Quando o acervo passar de 101, ela deixa de aparecer.
-const FESTA100_CHAVE='nexos_100_musicas_comemorado_em';   // guarda a hora em que a animação foi vista
+// Cada marco (múltiplo de 50, a partir de 100) é comemorado em cada aparelho, e só repete depois de 1 hora,
+// enquanto o acervo estiver no marco ou 1 música acima (ex.: 150 ou 151). Passou disso, o marco acaba e espera o próximo.
 const FESTA100_INTERVALO=60*60*1000;                      // só volta a aparecer depois de 1 hora
-const FESTA100_MAX=101;
+const FESTA_PASSO=50,FESTA_PRIMEIRO=100,FESTA_FOLGA=1;
 let _festa100Total=null,_festa100Timer=null;
+function festaMarco(total){                               // o marco que vale agora, ou 0 se não houver
+  total=Number(total);
+  if(!(total>=FESTA_PRIMEIRO))return 0;
+  const m=Math.floor(total/FESTA_PASSO)*FESTA_PASSO;
+  return total-m<=FESTA_FOLGA?m:0;
+}
+// o marco 100 mantém a chave antiga, para quem já viu essa não ver de novo na hora
+function festaChave(m){return m===100?'nexos_100_musicas_comemorado_em':'nexos_'+m+'_musicas_comemorado_em';}
 // só gasta a "única vez" depois que a animação ficou na tela por um tempo (festa100Marcar é chamado pela animação),
 // assim uma recarga automática do app logo na abertura não faz o aparelho perder a comemoração
-function festa100Marcar(){
-  window._festa100Ultima=Date.now();   // vale mesmo se o aparelho não guardar dados
-  try{localStorage.setItem(FESTA100_CHAVE,String(Date.now()));}catch(e){}
+function festa100Marcar(m){
+  window._festaUltima=window._festaUltima||{};
+  window._festaUltima[m]=Date.now();   // vale mesmo se o aparelho não guardar dados
+  try{localStorage.setItem(festaChave(m),String(Date.now()));}catch(e){}
 }
-function festa100VistaHaPouco(){
-  let ultima=Number(window._festa100Ultima)||0;
-  try{ultima=Math.max(ultima,Number(localStorage.getItem(FESTA100_CHAVE))||0);}catch(e){}
+function festa100VistaHaPouco(m){
+  let ultima=Number((window._festaUltima||{})[m])||0;
+  try{ultima=Math.max(ultima,Number(localStorage.getItem(festaChave(m)))||0);}catch(e){}
   return ultima>0&&Date.now()-ultima<FESTA100_INTERVALO;
 }
 function verificarComemoracao100(total){
   total=Number(total);
-  if(total<100||total>FESTA100_MAX)return;
+  const marco=festaMarco(total);
+  if(!marco)return;
   _festa100Total=total;
-  if(festa100VistaHaPouco())return;
+  if(festa100VistaHaPouco(marco))return;
   const homeAtiva=document.getElementById('panel-home')?.classList.contains('active');
   if(document.hidden||!homeAtiva)return;   // só na tela inicial e com o app visível; tenta de novo quando voltar
   // espera a abertura "assentar" (checagem de versão nova do app, que pode recarregar a página)
   const falta=3600-performance.now();
   if(falta>0){clearTimeout(_festa100Timer);_festa100Timer=setTimeout(()=>verificarComemoracao100(_festa100Total),falta);return;}
-  celebrar100(festa100Marcar);
+  celebrar100(()=>festa100Marcar(marco),marco);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&_festa100Total!==null)verificarComemoracao100(_festa100Total);});
-function celebrar100(aoIniciar){
+function celebrar100(aoIniciar,marco){
+  marco=marco||festaMarco(_festa100Total)||FESTA_PRIMEIRO;
   if(document.getElementById('festa100'))return;
   const reduz=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap=document.createElement('div');wrap.id='festa100';
-  wrap.innerHTML=(reduz?'':'<div class="festa100-flash"></div>')+'<canvas></canvas><div class="festa100-msg"><b>🎉 100 músicas!</b><span>O Nexos chegou a 100 músicas no acervo</span></div>';
+  wrap.innerHTML=(reduz?'':'<div class="festa100-flash"></div>')+'<canvas></canvas><div class="festa100-msg"><b>🎉 '+marco+' músicas!</b><span>O Nexos chegou a '+marco+' músicas no acervo</span></div>';
   document.body.appendChild(wrap);
   const cv=wrap.querySelector('canvas'),ctx=cv.getContext('2d');
   const W=innerWidth,H=innerHeight,dpr=Math.min(window.devicePixelRatio||1,2);
