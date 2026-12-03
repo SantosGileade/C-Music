@@ -1883,7 +1883,8 @@ function startDetailRefresh() {
       if (!currentPL) return;
       try {
         const items = await dbGetPlaylistMusicas(currentPL.id);
-        currentPLItems = (items || []).sort((a, b) => a.ordem - b.ordem);
+        const sair = new Set(currentPL.title === PL_DOMINGO ? domingosParaLimpar(items).map(mp => mp.id) : []);
+        currentPLItems = (items || []).filter(mp => !sair.has(mp.id)).sort((a, b) => a.ordem - b.ordem);
         renderPlaylistDetail(currentPLItems);
       } catch(e) {}
     })
@@ -2593,7 +2594,9 @@ async function dbAddSongToPL(body) {
   };
   if(body.adicionadoEm)payload.adicionado_em=body.adicionadoEm;
   const {data,error} = await sb.from('musica_playlist').insert(payload).select().single();
-  if (error) throw error; return data;
+  if (error) throw error;
+  if(body.adicionadoEm)await limparDomingosAposAdicionar(body.playlistId);
+  return data;
 }
 async function dbAddSongsToPL({musicaIds,playlistId,ordemInicial,adicionadoEm}) {
   const payloads=musicaIds.map((musicaId,index)=>({
@@ -2605,6 +2608,7 @@ async function dbAddSongsToPL({musicaIds,playlistId,ordemInicial,adicionadoEm}) 
   }));
   const {data,error}=await sb.from('musica_playlist').insert(payloads).select();
   if(error)throw error;
+  if(adicionadoEm)await limparDomingosAposAdicionar(playlistId);
   return data;
 }
 async function dbGetOrCreateHojePlaylist() {
@@ -2634,6 +2638,7 @@ async function dbAddOrRefreshTodaySong(musicaId) {
       .select()
       .single();
     if(error)throw error;
+    await limparDomingosAposAdicionar(playlist.id);
     return {playlist,item:data};
   }
   const item=await dbAddSongToPL({
@@ -2721,6 +2726,34 @@ function domingoDoCiclo(dateKey){
 }
 function musicaDeOutroDomingo(mp){
   return !mp.adicionado_em||domingoDoCiclo(mp.adicionado_em)<getLocalDateKey();
+}
+// A playlist Domingo nunca junta dois domingos:
+//  - assim que há música para o próximo domingo, as do domingo passado são limpas;
+//  - enquanto ainda não há, as do domingo passado ficam (em cinza) e as mais antigas que isso já somem.
+function domingoLimiteAntigas(){
+  const [y,m,d]=domingoDoCiclo(getLocalDateKey()).split('-').map(Number);
+  const dt=new Date(y,m-1,d-7);
+  const pad=v=>String(v).padStart(2,'0');
+  return `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;
+}
+function musicaMuitoAntiga(mp){
+  return !mp.adicionado_em||domingoDoCiclo(mp.adicionado_em)<domingoLimiteAntigas();
+}
+function domingosParaLimpar(items){
+  items=items||[];
+  const temDoProximo=items.some(mp=>!musicaDeOutroDomingo(mp));
+  return items.filter(temDoProximo?musicaDeOutroDomingo:musicaMuitoAntiga);
+}
+async function dbLimparDomingosAnteriores(playlistId,items){
+  if(!items)items=await dbGetPlaylistMusicas(playlistId);
+  const ids=domingosParaLimpar(items).map(mp=>mp.id);
+  if(!ids.length)return;
+  const {error}=await sb.from('musica_playlist').delete().in('id',ids);
+  if(error)throw error;
+}
+// depois de adicionar algo na playlist Domingo (não pode atrapalhar a adição)
+async function limparDomingosAposAdicionar(playlistId){
+  try{await dbLimparDomingosAnteriores(playlistId);}catch(e){}
 }
 function sortMusicasAlfabeticamente(items){
   return [...items].sort((a,b)=>(a.titulo||'').localeCompare(b.titulo||'','pt-BR',{sensitivity:'base'}));
@@ -4790,6 +4823,7 @@ async function confirmAddToPlaylist(){
             .update({adicionado_em:getLocalDateKey(),concluida_em:null,ordem:nextOrder})
             .eq('id',existente.id);
           if(error)throw error;
+          await limparDomingosAposAdicionar(playlistId);
           return true;
         }
         await dbAddSongToPL({musicaId:addToPlaylistMusicId,playlistId,ordem:nextOrder,tocando:false,
@@ -5167,7 +5201,16 @@ async function openPlaylistDetail(id,title,publico){
   let items;
   if(DEMO){await delay(200);items=DDATA.mp[id]||[];}
   else{try{items=await dbGetPlaylistMusicas(id);}catch(e){document.getElementById('playlistMusicaTbody').innerHTML='<tr class="empty-row"><td colspan="5">Erro ao carregar.</td></tr>';return;}}
-  currentPLItems=(items||[]).sort((a,b)=>a.ordem-b.ordem);
+  items=items||[];
+  if(isToday){
+    const sair=new Set(domingosParaLimpar(items).map(mp=>mp.id));
+    if(sair.size){
+      if(!DEMO){try{await dbLimparDomingosAnteriores(id,items);}catch(e){}}   // se não conseguir apagar, ao menos não mostra
+      items=items.filter(mp=>!sair.has(mp.id));
+      if(DEMO)DDATA.mp[id]=items;
+    }
+  }
+  currentPLItems=items.sort((a,b)=>a.ordem-b.ordem);
   renderPlaylistDetail(currentPLItems);
   startDetailRefresh();
 }
@@ -6262,7 +6305,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
 
 /* Atualização automática: o iPhone/Android mantêm o app aberto em segundo plano sem recarregar.
    Ao abrir/voltar, compara a versão em uso com a publicada e recarrega sozinho se for diferente. */
-const APP_BUILD='1796311834270';
+const APP_BUILD='1796318919167';
 async function verificarNovaVersao(){
   if(APP_BUILD.startsWith('__')||!/^https?:$/.test(location.protocol)||location.hash==='#telao')return;
   if(document.querySelector('.modal-overlay.open'))return;
