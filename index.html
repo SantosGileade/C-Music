@@ -961,7 +961,7 @@
         <div class="home-stat">
           <div class="home-stat-icon">🏆</div>
           <div class="home-stat-value" id="homeTopSong">—</div>
-          <div class="home-stat-label" id="homeTopSongUses">Música mais tocada</div>
+          <div class="home-stat-label" id="homeTopSongUses">Música mais tocada do ano</div>
         </div>
         <button class="home-stat home-stat-btn" id="homeUpdateBtn" onclick="openRecentUpdatesScreen()" title="Ver músicas atualizadas recentemente">
           <div class="home-stat-icon-wrap">
@@ -1139,6 +1139,7 @@
           <div style="font-size:.77rem;color:var(--text3);margin-top:2px" id="detailMeta"></div>
         </div>
         <div class="detail-header-actions">
+          <button class="btn btn-teal btn-sm" id="cultoEncerrarBtn" onclick="cultoEncerrar()" style="display:none">✓ Culto encerrado</button>
           <button class="btn btn-danger btn-sm" id="clearTodayPlaylistBtn" onclick="clearTodayPlaylist()" style="display:none">Limpar playlist</button>
           <button class="form-input tone-filter-button playlist-tone-filter" id="plTomFilter" type="button" value="" onclick="openToneFilterModal('playlist')">
             <span id="plTomFilterLabel">Tom</span>
@@ -2400,26 +2401,17 @@ async function dbListPlaylists() {
   return (playlistResult.data||[]).map(p=>({...p,musicas_count:counts[p.id]||0}));
 }
 async function dbGetHomeStats() {
+  const ano=new Date().getFullYear();
   const [musicResult,topResult,lastUpdateResult]=await Promise.all([
     sb.from('musica').select('id',{count:'exact',head:true}),
-    sb.from('musica').select('titulo,vezes_tocada').order('vezes_tocada',{ascending:false}).order('titulo',{ascending:true}).limit(1).maybeSingle(),
+    sb.from('musica_tocada').select('musica_id,musica:musica_id(titulo)').gte('domingo',ano+'-01-01').lte('domingo',ano+'-12-31'),
     sb.from('musica').select('created_at').order('created_at',{ascending:false}).limit(1).maybeSingle()
   ]);
   if(musicResult.error)throw musicResult.error;
-  if(topResult.error)throw topResult.error;
   if(lastUpdateResult.error)throw lastUpdateResult.error;
-  const top=topResult.data?.vezes_tocada>0
-    ?{title:topResult.data.titulo,count:topResult.data.vezes_tocada}
-    :null;
-  return {count:musicResult.count||0,top,lastUpdate:lastUpdateResult.data?.created_at||null};
-}
-async function dbIncrementPlayCount(musicaId) {
-  const {data,error:readError}=await sb.from('musica').select('vezes_tocada').eq('id',musicaId).single();
-  if(readError)throw readError;
-  const {error:updateError}=await sb.from('musica')
-    .update({vezes_tocada:(data.vezes_tocada||0)+1})
-    .eq('id',musicaId);
-  if(updateError)throw updateError;
+  // se a tabela de cultos ainda não existe, só a "mais tocada" fica vazia; o resto da home continua
+  const top=topResult.error?null:cultoTopDoAno((topResult.data||[]).map(l=>({musica_id:l.musica_id,titulo:l.musica?.titulo})));
+  return {count:musicResult.count||0,top,ano,lastUpdate:lastUpdateResult.data?.created_at||null};
 }
 async function dbCreatePlaylist(b) {
   const {data,error} = await sb.from('playlist').insert(b).select().single();
@@ -2605,14 +2597,81 @@ function domingosParaLimpar(items){
 }
 async function dbLimparDomingosAnteriores(playlistId,items){
   if(!items)items=await dbGetPlaylistMusicas(playlistId);
-  const ids=domingosParaLimpar(items).map(mp=>mp.id);
+  const lista=domingosParaLimpar(items);
+  const ids=lista.map(mp=>mp.id);
   if(!ids.length)return;
+  await cultoRegistrar(cultoDoPassado(lista));   // conta antes de apagar; se não conseguir contar, não apaga
   const {error}=await sb.from('musica_playlist').delete().in('id',ids);
   if(error)throw error;
 }
 // depois de adicionar algo na playlist Domingo (não pode atrapalhar a adição)
 async function limparDomingosAposAdicionar(playlistId){
   try{await dbLimparDomingosAnteriores(playlistId);}catch(e){}
+}
+/* ===== MÚSICA MAIS TOCADA DO ANO =====
+   Conta a playlist de Domingo: cada música vale 1 por domingo (tabela musica_tocada, única por música + domingo).
+   - sozinho: quando o domingo passa, as músicas daquele domingo são contadas (ao abrir o app e antes de serem limpas);
+   - botão "Culto encerrado" (líder, no domingo): conta na hora o que está na lista. */
+let demoTocadas=[];
+function cultoDoPassado(items){
+  return (items||[]).filter(mp=>mp.adicionado_em&&domingoDoCiclo(mp.adicionado_em)<getLocalDateKey());
+}
+async function cultoRegistrar(items){
+  const vistos=new Set(),linhas=[];
+  (items||[]).forEach(mp=>{
+    if(!mp.musica_id||!mp.adicionado_em)return;
+    const domingo=domingoDoCiclo(mp.adicionado_em),k=mp.musica_id+'|'+domingo;
+    if(vistos.has(k))return;
+    vistos.add(k);
+    linhas.push({musica_id:mp.musica_id,domingo});
+  });
+  if(!linhas.length)return 0;
+  if(DEMO){
+    linhas.forEach(l=>{if(!demoTocadas.some(t=>t.musica_id===l.musica_id&&t.domingo===l.domingo))demoTocadas.push(l);});
+    return linhas.length;
+  }
+  const {error}=await sb.from('musica_tocada').upsert(linhas,{onConflict:'musica_id,domingo',ignoreDuplicates:true});
+  if(error)throw error;
+  return linhas.length;
+}
+async function cultoContarPassados(){
+  try{
+    let items;
+    if(DEMO){
+      const pl=DDATA.playlists.find(p=>p.title===PL_DOMINGO);
+      items=pl?(DDATA.mp[pl.id]||[]):[];
+    }else{
+      const {data:pl,error}=await sb.from('playlist').select('id').eq('title',PL_DOMINGO).maybeSingle();
+      if(error||!pl)return;
+      items=await dbGetPlaylistMusicas(pl.id);
+    }
+    await cultoRegistrar(cultoDoPassado(items));
+  }catch(e){}
+}
+function cultoTopDoAno(linhas){
+  const mapa=new Map();
+  (linhas||[]).forEach(l=>{
+    const c=mapa.get(l.musica_id)||{title:l.titulo||'',count:0};
+    c.count++;
+    mapa.set(l.musica_id,c);
+  });
+  return [...mapa.values()].sort((a,b)=>b.count-a.count||a.title.localeCompare(b.title,'pt-BR'))[0]||null;
+}
+function cultoEncerrar(){
+  if(!currentPL||currentPL.title!==PL_DOMINGO)return;
+  const hoje=getLocalDateKey();
+  const itens=(currentPLItems||[]).filter(mp=>mp.adicionado_em&&domingoDoCiclo(mp.adicionado_em)===hoje);
+  if(!itens.length){toast('Não há músicas deste domingo na playlist','info');return;}
+  const n=itens.length;
+  openConfirm(`Registrar o culto de hoje? ${n===1?'A música da lista conta':'As '+n+' músicas da lista contam'} como tocada${n===1?'':'s'}. Se alguma não foi cantada, remova da lista antes.`,async()=>{
+    try{
+      await cultoRegistrar(itens);
+      toast('Culto registrado! 🙌','success');
+      loadHomeStats();
+    }catch(e){
+      toast('Não foi possível registrar o culto','error');
+    }
+  });
 }
 function sortMusicasAlfabeticamente(items){
   return [...items].sort((a,b)=>(a.titulo||'').localeCompare(b.titulo||'','pt-BR',{sensitivity:'base'}));
@@ -2752,14 +2811,15 @@ async function loadHomeStats(){
   if(!countEl||!songEl||!usesEl)return;
   countEl.textContent='—';
   songEl.textContent='Carregando…';
-  usesEl.textContent='Música mais tocada';
+  usesEl.textContent='Música mais tocada do ano';
   try{
     let stats;
     if(DEMO){
-      const topMusic=[...DDATA.musicas].sort((a,b)=>(b.vezes_tocada||0)-(a.vezes_tocada||0))[0];
+      const ano=String(new Date().getFullYear());
       stats={
         count:DDATA.musicas.length,
-        top:topMusic?.vezes_tocada>0?{title:topMusic.titulo,count:topMusic.vezes_tocada}:null,
+        top:cultoTopDoAno(demoTocadas.filter(t=>t.domingo.startsWith(ano)).map(t=>({musica_id:t.musica_id,titulo:DDATA.musicas.find(m=>m.id===t.musica_id)?.titulo}))),
+        ano:Number(ano),
         lastUpdate:demoMusicUpdatedAt
       };
     }else{
@@ -2769,7 +2829,7 @@ async function loadHomeStats(){
     verificarComemoracao100(stats.count);
     songEl.textContent=stats.top?`🎵 ${stats.top.title}`:'—';
     songEl.title=stats.top?.title||'';
-    usesEl.textContent=stats.top?`Concluída ${stats.top.count} ${stats.top.count===1?'vez':'vezes'}`:'Nenhuma concluída';
+    usesEl.textContent=stats.top?`Tocada ${stats.top.count} ${stats.top.count===1?'vez':'vezes'} em ${stats.ano}`:`Nenhuma tocada em ${stats.ano}`;
     homeStatsUpdatedAt=stats.lastUpdate?new Date(stats.lastUpdate).getTime():null;
     updateHomeRelativeTime();
   }catch(e){
@@ -4550,6 +4610,7 @@ async function openPlaylistDetail(id,title,publico){
   const isToday=title===PL_DOMINGO;
   document.getElementById('detailMeta').textContent=isToday?'📅 Repertório de domingo':(publico?'🌐 Pública':'🔒 Privada');
   document.getElementById('clearTodayPlaylistBtn').style.display=isToday?'inline-flex':'none';
+  document.getElementById('cultoEncerrarBtn').style.display=isToday&&new Date().getDay()===0?'inline-flex':'none';   // só no domingo
   // botão secreto: tocar no título "Domingo" abre a janela flutuante (sem nenhum sinal visual na tela)
   const tituloEl=document.getElementById('detailTitle');
   // notebook: tela grande (palco); celular/tablet: janela flutuante como antes
@@ -4640,6 +4701,7 @@ function clearTodayPlaylist(){
       if(DEMO){
         DDATA.mp[currentPL.id]=[];
       }else{
+        try{await cultoRegistrar(cultoDoPassado(currentPLItems));}catch(e){}   // não perde a contagem de um domingo que já passou
         await dbClearPlaylistSongs(currentPL.id);
       }
       toast('Playlist Domingo limpa','success');
@@ -5037,13 +5099,10 @@ async function apCompleteProxima(){
   btn.disabled=true;
   try{
     if(DEMO){
-      const musica=DDATA.musicas.find(m=>m.id===apProximaGlobal.musica_id);
-      if(musica)musica.vezes_tocada=(musica.vezes_tocada||0)+1;
       const {item}=addOrRefreshDemoTodaySong(apProximaGlobal.musica_id);
       item.concluida_em=getLocalDateKey();
       Object.values(DDATA.mp).flat().forEach(mp=>mp.tocando=false);
     }else{
-      await dbIncrementPlayCount(apProximaGlobal.musica_id);
       await dbMarkTodaySongCompleted(apProximaGlobal.musica_id);
       await dbClearProxima();
     }
@@ -5052,13 +5111,7 @@ async function apCompleteProxima(){
     apRenderSongList();
     toast('Música concluída','success');
   }catch(e){
-    const missingCounter=String(e.message||'').includes('vezes_tocada');
-    toast(
-      missingCounter
-        ?'Atualize o banco no Supabase para habilitar o contador de músicas concluídas.'
-        :'Erro ao concluir: '+e.message,
-      'error'
-    );
+    toast('Erro ao concluir: '+e.message,'error');
   }finally{
     btn.disabled=false;
   }
@@ -5703,6 +5756,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)verificarN
   }else{
     setDemo(true);
   }
+  await cultoContarPassados();
   await loadHomeStats();
   startHomeRealtime();
   await refreshUpdateBadge();
