@@ -471,6 +471,73 @@
     .conn-status-box.fail{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);color:var(--red)}
     .conn-status-box.neutral{background:var(--card2);border:1px solid var(--border);color:var(--text2)}
 
+
+    /* ===== PALCO (notebook): tela grande do repertório de domingo ===== */
+    #palcoScreen{display:none;position:fixed;inset:0;z-index:300;flex-direction:column;color:#fff;overflow:hidden;
+      font-family:Poppins,'Segoe UI',system-ui,-apple-system,sans-serif;
+      background:radial-gradient(ellipse 75% 45% at 100% 38%,rgba(79,43,214,.42),transparent 62%),radial-gradient(ellipse 70% 40% at 0% 48%,rgba(124,58,237,.34),transparent 62%),radial-gradient(ellipse 60% 40% at 50% 110%,rgba(59,30,160,.35),transparent 70%),#050a1f}
+    #palcoScreen.open{display:flex}
+    .palco-top{display:flex;align-items:center;gap:clamp(12px,1.6vw,28px);padding:clamp(12px,1.8vh,22px) clamp(16px,2.4vw,40px);border-bottom:1px solid rgba(120,140,255,.14);background:rgba(5,10,31,.55);flex-shrink:0}
+    .palco-brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:clamp(1.1rem,1.6vw,1.7rem)}
+    .palco-brand img{width:clamp(34px,3.2vw,52px);height:clamp(34px,3.2vw,52px);border-radius:12px}
+    .palco-sep{width:1px;align-self:stretch;background:rgba(120,140,255,.2);margin:4px 4px}
+    .palco-dia{display:flex;align-items:center;gap:12px}
+    .palco-dia svg{width:clamp(26px,2.4vw,40px);height:clamp(26px,2.4vw,40px);color:#a78bfa}
+    .palco-dia b{display:block;font-size:clamp(1rem,1.5vw,1.6rem);line-height:1.1}
+    .palco-dia span{display:block;font-size:clamp(.72rem,.95vw,1rem);color:#8fa3cf}
+    .palco-flex{flex:1}
+    .palco-online{display:flex;align-items:center;gap:9px;padding:8px 18px;border-radius:999px;border:1px solid rgba(120,140,255,.25);background:rgba(15,25,60,.6);font-weight:600;font-size:clamp(.8rem,1.1vw,1.15rem)}
+    .palco-online i{width:11px;height:11px;border-radius:50%;background:#22c55e;box-shadow:0 0 10px #22c55e}
+    .palco-online.off i{background:#ef4444;box-shadow:0 0 10px #ef4444}
+    .palco-btn{width:clamp(36px,3vw,50px);height:clamp(36px,3vw,50px);border-radius:12px;border:1px solid rgba(120,140,255,.25);background:rgba(15,25,60,.6);color:#c7d2fe;font-size:1.15rem;display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .palco-btn:hover{background:rgba(99,102,241,.35)}
+    .palco-main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.2vh,26px);padding:clamp(10px,2vh,24px) clamp(18px,5vw,90px);text-align:center}
+    .palco-pill{display:flex;align-items:center;gap:clamp(14px,2.2vw,38px);padding:clamp(8px,1.4vh,16px) clamp(20px,2.6vw,44px);border-radius:999px;border:1px solid rgba(120,140,255,.25);background:rgba(14,22,56,.7);box-shadow:0 8px 40px rgba(20,10,80,.35)}
+    .palco-pill svg{width:clamp(34px,3.6vw,64px);height:clamp(34px,3.6vw,64px);color:#8b5cf6}
+    .palco-pill .pp-sep{width:1px;align-self:stretch;background:rgba(120,140,255,.25)}
+    .palco-pill .pp-bloco{text-align:left}
+    .palco-pill small{display:block;font-size:clamp(.8rem,1.3vw,1.45rem);color:#c7d2fe;font-weight:500}
+    .palco-pill .pp-tom{font-size:clamp(1.6rem,3vw,3.4rem);font-weight:800;line-height:1.05}
+    .palco-pill .pp-vozes{display:flex;align-items:center;gap:clamp(7px,.9vw,15px);margin-top:4px;min-height:clamp(1.6rem,3vw,3.4rem)}
+    .palco-pill .pp-vozes i{width:clamp(18px,2vw,34px);height:clamp(18px,2vw,34px);border-radius:50%;display:block}
+    .palco-pill .pp-sem{font-size:clamp(.95rem,1.5vw,1.7rem);font-weight:600;color:#8fa3cf}
+    .palco-tag{display:inline-flex;align-items:center;gap:8px;font-size:clamp(.7rem,1vw,1.05rem);font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:5px 16px;border-radius:999px}
+    .palco-tag.prox{background:rgba(20,184,166,.18);color:#2dd4bf;border:1px solid rgba(45,212,191,.5)}
+    .palco-tag.ver{background:rgba(245,197,66,.14);color:#f5c542;border:1px solid rgba(245,197,66,.5)}
+    .palco-tag button{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;letter-spacing:.04em;text-transform:none;font-weight:700}
+    .palco-titulo{font-weight:800;line-height:1.04;font-size:clamp(2.4rem,min(9vw,17vh),11rem);max-width:100%;overflow-wrap:anywhere;text-wrap:balance;text-shadow:0 6px 50px rgba(100,70,255,.35)}
+    .palco-titulo.m{font-size:clamp(2rem,min(6.6vw,13vh),8rem)}
+    .palco-titulo.g{font-size:clamp(1.6rem,min(4.6vw,10vh),6rem)}
+    .palco-autor{font-size:clamp(1.1rem,min(3.6vw,6.5vh),4.4rem);font-weight:500;color:#9fb0e8;margin-top:calc(-1 * clamp(2px,.8vh,10px))}
+    .palco-cards{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,2vw,32px);width:100%;max-width:1700px;margin-top:clamp(2px,1vh,14px)}
+    .palco-card{display:flex;align-items:center;gap:clamp(14px,1.8vw,30px);text-align:left;padding:clamp(12px,2.2vh,26px) clamp(16px,2vw,34px);border-radius:20px;background:rgba(18,26,66,.72);border:1px solid rgba(120,140,255,.22);border-left:6px solid #7c3aed;min-height:clamp(70px,13vh,150px)}
+    .palco-card.coro{border-left-color:#22d3ee}
+    .palco-card .pc-ico{flex:0 0 auto;width:clamp(46px,5vw,86px);height:clamp(46px,5vw,86px);border-radius:50%;background:rgba(40,50,120,.7);display:flex;align-items:center;justify-content:center}
+    .palco-card .pc-ico svg{width:55%;height:55%;color:#fff}
+    .palco-card.coro .pc-ico svg{color:#7dd3fc}
+    .palco-card small{display:block;font-size:clamp(.85rem,1.4vw,1.6rem);color:#a5b4fc;font-weight:500}
+    .palco-card.coro small{color:#7dd3fc}
+    .palco-card p{margin:2px 0 0;font-size:clamp(1.05rem,min(2.3vw,4.4vh),2.8rem);font-weight:700;line-height:1.22;overflow-wrap:anywhere}
+    .palco-vazio{font-size:clamp(1.4rem,3vw,3.2rem);font-weight:700;color:#9fb0e8;max-width:900px;line-height:1.25}
+    .palco-lista{flex-shrink:0;display:flex;align-items:stretch;gap:clamp(8px,1vw,16px);margin:0 clamp(12px,1.6vw,28px) clamp(12px,2vh,24px);padding:clamp(8px,1.4vh,16px) clamp(10px,1.2vw,20px);border-radius:22px;border:1px solid rgba(120,140,255,.22);background:rgba(12,19,50,.8)}
+    .palco-lista-rot{flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;padding:0 clamp(10px,1.4vw,24px) 0 clamp(6px,.8vw,14px);border-right:1px solid rgba(120,140,255,.22)}
+    .palco-lista-rot .ic{width:clamp(34px,3vw,50px);height:clamp(34px,3vw,50px);border-radius:12px;background:rgba(124,58,237,.3);color:#c4b5fd;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+    .palco-lista-rot b{font-size:clamp(.85rem,1.2vw,1.25rem)}
+    .palco-lista-rot span{font-size:clamp(.72rem,.95vw,1rem);color:#8fa3cf}
+    .palco-itens{flex:1;min-width:0;display:flex;align-items:stretch;gap:clamp(6px,.8vw,12px);overflow-x:auto;scroll-behavior:smooth;scrollbar-width:none}
+    .palco-itens::-webkit-scrollbar{display:none}
+    .palco-item{flex:0 0 auto;min-width:clamp(150px,15vw,300px);max-width:clamp(190px,22vw,400px);display:flex;align-items:center;gap:12px;text-align:left;padding:clamp(8px,1.4vh,16px) clamp(12px,1.2vw,22px);border-radius:16px;border:2px solid transparent;background:transparent;color:#fff;cursor:pointer;font-family:inherit}
+    .palco-item:hover{background:rgba(99,102,241,.12)}
+    .palco-item.sel{border-color:#7c3aed;background:rgba(88,60,200,.28);box-shadow:0 0 22px rgba(124,58,237,.45)}
+    .palco-item .pi-n{font-size:clamp(.8rem,1vw,1.1rem);font-weight:800;color:#6d7fb8;min-width:1.2em}
+    .palco-item.prox .pi-n{color:#2dd4bf}
+    .palco-item b{display:block;font-size:clamp(.88rem,1.25vw,1.4rem);font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .palco-item span.pi-a{display:block;font-size:clamp(.72rem,.95vw,1.05rem);color:#8fa3cf;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .palco-item .pi-tom{margin-left:auto;font-weight:800;font-size:clamp(.8rem,1.1vw,1.2rem);padding:3px 10px;border-radius:10px;background:rgba(124,58,237,.3);color:#d4c8ff}
+    .palco-item.prox .pi-tom{background:#14b8a6;color:#04201d}
+    .palco-seta{flex:0 0 auto;align-self:center;width:clamp(38px,3vw,52px);height:clamp(38px,3vw,52px);border-radius:50%;border:1px solid rgba(120,140,255,.3);background:rgba(20,30,70,.8);color:#fff;font-size:1.3rem;cursor:pointer}
+    .palco-seta:hover{background:rgba(99,102,241,.4)}
+
     /* ===== LETRA FULLSCREEN ===== */
     #letraScreen{display:none;position:fixed;inset:0;z-index:300;background:#000;flex-direction:column;transition:transform .18s ease}
     #letraScreen.open{display:flex}
@@ -1627,6 +1694,24 @@
   </div>
 </div>
 
+<!-- PALCO: tela grande do repertório de domingo (notebook) -->
+<div id="palcoScreen">
+  <div class="palco-top">
+    <div class="palco-brand"><img src="img/icon-192.png" alt=""><span>Nexos</span></div>
+    <div class="palco-sep"></div>
+    <div class="palco-dia">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3v10.55A4 4 0 1 0 11 17V7h8V3H9z"/></svg>
+      <div><b>Domingo</b><span>Repertório do culto</span></div>
+    </div>
+    <div class="palco-flex"></div>
+    <div class="palco-online" id="palcoOnline"><i></i><span>Online</span></div>
+    <button class="palco-btn" id="palcoBtnTela" onclick="palcoTelaCheiaBotao()" title="Tela cheia">⛶</button>
+    <button class="palco-btn" onclick="palcoFechar()" title="Fechar (Esc)">✕</button>
+  </div>
+  <div class="palco-main" id="palcoMain"></div>
+  <div class="palco-lista" id="palcoLista"></div>
+</div>
+
 <!-- MENSAGEM FULLSCREEN -->
 <div id="mensagemScreen">
   <div class="letra-header">
@@ -1976,6 +2061,208 @@ function pipFechar(){
   if(pipAudio){try{pipAudio.close();}catch(e){}pipAudio=null;}
   pipCanvas=pipCtx=null;
 }
+
+
+/* =====================================================================
+   PALCO — tela grande do repertório de domingo, para o notebook
+   (no celular continua a janela flutuante). Mostra a música "próxima" bem grande,
+   o tom, as vozes do backing, o início da música, o coro e a lista do domingo.
+   ===================================================================== */
+let palcoAberto=false,palcoItens=[],palcoLetras={},palcoVozes={},palcoSel=null,palcoCh=null,palcoPoll=null,palcoErro=false,palcoOk=false,palcoEntrouTela=false;
+function palcoDesktop(){try{return matchMedia('(min-width:600px) and (hover:hover) and (pointer:fine)').matches;}catch(e){return false;}}
+function palcoCabecalho(l){
+  return /^[\[\(].*[\]\)]\s*:?$/.test(l)||/^(verso|pr[eé]-?refr[aã]o|refr[aã]o|coro|ponte|bridge|chorus|intro|introdu[cç][aã]o|verse|final|tag|instrumental)\s*\d*\s*:?$/i.test(l);
+}
+// separa a letra em blocos (parágrafos); um cabeçalho como [Refrão] fica guardado como nome do bloco
+function palcoBlocos(letra){
+  const blocos=[];
+  String(letra||'').replace(/\r\n?/g,'\n').split(/\n\s*\n/).forEach(b=>{
+    let linhas=b.split('\n').map(l=>l.trim()).filter(Boolean),cab='';
+    while(linhas.length&&palcoCabecalho(linhas[0])){cab+=' '+linhas[0];linhas=linhas.slice(1);}
+    if(linhas.length)blocos.push({cab:cab.trim(),linhas});
+  });
+  return blocos;
+}
+function palcoInicio(letra){
+  const b=palcoBlocos(letra);
+  return b.length?b[0].linhas.slice(0,1):[];
+}
+// Tenta achar o coro só pela letra: 1) bloco marcado como refrão/coro; 2) bloco que se repete;
+// 3) bloco cujas linhas mais aparecem no resto da música; 4) um trecho um pouco mais à frente.
+function palcoCoro(letra){
+  const blocos=palcoBlocos(letra);
+  if(!blocos.length)return [];
+  const marcado=blocos.find(b=>/refr[aã]o|coro|chorus/i.test(b.cab));
+  if(marcado)return marcado.linhas.slice(0,2);
+  const chave=b=>b.linhas.map(normTitulo).join('|');
+  const cont=new Map();blocos.forEach(b=>cont.set(chave(b),(cont.get(chave(b))||0)+1));
+  let melhor=null,mc=1;
+  blocos.forEach(b=>{const c=cont.get(chave(b));if(c>mc){mc=c;melhor=b;}});
+  if(melhor)return melhor.linhas.slice(0,2);
+  if(blocos.length>1){
+    let bm=null,bs=0;
+    blocos.forEach((b,i)=>{
+      const outras=new Set();blocos.forEach((o,j)=>{if(j!==i)o.linhas.forEach(l=>outras.add(normTitulo(l)));});
+      const sc=b.linhas.filter(l=>outras.has(normTitulo(l))).length/b.linhas.length;
+      if(sc>bs){bs=sc;bm=b;}
+    });
+    if(bm&&bs>=.5)return bm.linhas.slice(0,2);
+    return blocos[1].linhas.slice(0,2);   // sem pistas: o segundo trecho
+  }
+  const ls=blocos[0].linhas;               // letra sem separação: um pedaço mais para frente
+  const i=ls.length>3?Math.floor(ls.length/3):0;
+  return ls.slice(i,i+2);
+}
+// vozes do backing cadastradas pelo líder: só as cores que realmente aparecem na música
+function palcoVozesDe(musicaId){
+  const reg=palcoVozes[musicaId];
+  if(!reg||!Array.isArray(reg.linhas))return [];
+  const ids=new Set();
+  reg.linhas.forEach(l=>{if(l&&l.k==='l'&&!l.x&&l.v)ids.add(l.v);});
+  return (palcoVozes._cats||[]).filter(c=>ids.has(c.id));
+}
+async function palcoCarregar(){
+  try{
+    let itens;
+    if(DEMO){
+      itens=[...(DDATA.mp[currentPL?currentPL.id:0]||[])].sort((a,b)=>a.ordem-b.ordem);
+      palcoLetras={};itens.forEach(mp=>{const m=DDATA.musicas.find(x=>x.id===mp.musica_id);if(m)palcoLetras[mp.musica_id]=m.letra||'';});
+      palcoVozes={_cats:[]};
+    }else{
+      const {data:pl,error}=await sb.from('playlist').select('id').eq('title',PL_DOMINGO).maybeSingle();
+      if(error)throw error;
+      itens=pl?(await dbGetPlaylistMusicas(pl.id)).filter(mp=>mp.musica&&!musicaDeOutroDomingo(mp)).sort((a,b)=>a.ordem-b.ordem):[];
+      const ids=[...new Set(itens.map(mp=>mp.musica_id))];
+      const letras={},vozes={_cats:[]};
+      if(ids.length){
+        const r=await sb.from('musica').select('id,letra').in('id',ids);
+        (r.data||[]).forEach(m=>{letras[m.id]=m.letra||'';});
+        try{
+          vozes._cats=await dbBackingCategorias();
+          const b=await sb.from('backing_musica').select('musica_id,linhas').in('musica_id',ids);
+          (b.data||[]).forEach(x=>{vozes[x.musica_id]=x;});
+        }catch(e){}   // backing ainda não instalado: fica "Sem vozes"
+      }
+      palcoLetras=letras;palcoVozes=vozes;
+    }
+    palcoItens=itens;palcoErro=false;
+  }catch(e){palcoErro=true;}
+  palcoOk=true;
+  if(palcoAberto)palcoRender();
+}
+const PALCO_SVG={
+  musica:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3v10.55A4 4 0 1 0 11 17V7h8V3H9z"/></svg>',
+  vozes:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7" r="3.2"/><path d="M12 11.5c-3.4 0-6 1.8-6 4.2V18h12v-2.3c0-2.4-2.6-4.2-6-4.2z"/><circle cx="5" cy="9" r="2.2"/><circle cx="19" cy="9" r="2.2"/><path d="M5 12c-2 .1-3.5 1.2-3.5 2.8V17H5v-2.2c0-1 .4-1.9 1-2.6-.3-.1-.6-.2-1-.2zm14 0c-.4 0-.7.1-1 .2.6.7 1 1.6 1 2.6V17h3.5v-2.2c0-1.6-1.5-2.7-3.5-2.8z"/></svg>',
+  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  coroa:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5L3 8zm2.5 12h13v2h-13z"/></svg>',
+  lista:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>'
+};
+function palcoProxima(){return palcoItens.find(mp=>mp.tocando)||null;}
+function palcoAtual(){
+  if(palcoSel!=null){const x=palcoItens.find(mp=>mp.id===palcoSel);if(x)return x;}
+  return palcoProxima();
+}
+function palcoRender(){
+  const main=document.getElementById('palcoMain'),lista=document.getElementById('palcoLista');
+  if(!main||!lista)return;
+  const on=document.getElementById('palcoOnline');
+  const ok=navigator.onLine!==false&&!palcoErro;
+  on.classList.toggle('off',!ok);on.querySelector('span').textContent=ok?'Online':'Sem conexão';
+  document.getElementById('palcoBtnTela').style.display=document.fullscreenElement?'none':'flex';
+  const prox=palcoProxima(),atual=palcoAtual();
+  lista.style.display=(palcoOk&&palcoItens.length)?'flex':'none';
+  if(!palcoOk){main.innerHTML='<div class="palco-vazio">Carregando…</div>';lista.innerHTML='';return;}
+  if(!palcoItens.length){main.innerHTML='<div class="palco-vazio">Nenhuma música na playlist de domingo.</div>';lista.innerHTML='';return;}
+  if(!atual){
+    main.innerHTML='<div class="palco-vazio">Nenhuma música marcada como próxima.<br><span style="font-size:.6em;font-weight:500">Marque uma na playlist Domingo ou toque numa música da lista abaixo.</span></div>';
+  }else{
+    const m=atual.musica||{},letra=palcoLetras[atual.musica_id]||'';
+    const ini=palcoInicio(letra),coro=palcoCoro(letra),vz=palcoVozesDe(atual.musica_id);
+    const t=String(m.titulo||''),cls=t.length>44?'g':t.length>26?'m':'';
+    const ehProx=prox&&atual.id===prox.id;
+    const etiqueta=ehProx
+      ?'<span class="palco-tag prox">⭐ Próxima música</span>'
+      :`<span class="palco-tag ver">👁 Visualizando${prox?` · <button onclick="palcoEscolher(null)">voltar para a próxima</button>`:''}</span>`;
+    const bloco=(l,vazio)=>l.length?l.map(x=>esc(x)).join('<br>'):`<span style="opacity:.55;font-weight:500">${vazio}</span>`;
+    main.innerHTML=`
+      ${etiqueta}
+      <div class="palco-pill">
+        ${PALCO_SVG.musica}
+        <div class="pp-sep"></div>
+        <div class="pp-bloco"><small>Tom</small><div class="pp-tom">${esc(m.tom||'—')}</div></div>
+        <div class="pp-sep"></div>
+        ${PALCO_SVG.vozes}
+        <div class="pp-bloco"><small>Vozes</small>
+          <div class="pp-vozes">${vz.length?vz.map(c=>`<i style="background:${esc(c.cor||'#888')}" title="${esc(c.nome||'')}"></i>`).join(''):'<span class="pp-sem">Sem vozes</span>'}</div>
+        </div>
+      </div>
+      <h1 class="palco-titulo ${cls}">${esc(t)}</h1>
+      ${m.autor?`<div class="palco-autor">${esc(m.autor)}</div>`:''}
+      <div class="palco-cards">
+        <div class="palco-card"><div class="pc-ico">${PALCO_SVG.play}</div><div><small>Início da Música</small><p>${bloco(ini,'Sem letra cadastrada')}</p></div></div>
+        <div class="palco-card coro"><div class="pc-ico">${PALCO_SVG.coroa}</div><div><small>Coro</small><p>${bloco(coro,'Sem letra cadastrada')}</p></div></div>
+      </div>`;
+  }
+  const n=palcoItens.length;
+  lista.innerHTML=`
+    <div class="palco-lista-rot"><div class="ic">${PALCO_SVG.lista}</div><b>Playlist</b><span>${n} ${n===1?'música':'músicas'}</span></div>
+    <button class="palco-seta" onclick="palcoRolar(-1)" aria-label="Anteriores">‹</button>
+    <div class="palco-itens" id="palcoItens">${palcoItens.map((mp,i)=>{
+      const m=mp.musica||{},ehAtual=atual&&mp.id===atual.id,ehProx=prox&&mp.id===prox.id;
+      return `<button class="palco-item${ehAtual?' sel':''}${ehProx?' prox':''}" data-id="${mp.id}" onclick="palcoEscolher(${mp.id})">
+        <span class="pi-n">${i+1}</span>
+        <span style="min-width:0"><b>${esc(m.titulo||'')}</b>${m.autor?`<span class="pi-a">${esc(m.autor)}</span>`:''}</span>
+        ${m.tom?`<span class="pi-tom">${esc(m.tom)}</span>`:''}
+      </button>`;}).join('')}</div>
+    <button class="palco-seta" onclick="palcoRolar(1)" aria-label="Próximas">›</button>`;
+  const alvo=lista.querySelector('.palco-item.sel');
+  if(alvo&&palcoUltimoRolado!==(atual&&atual.id)){palcoUltimoRolado=atual&&atual.id;alvo.scrollIntoView({block:'nearest',inline:'center'});}
+}
+let palcoUltimoRolado=null;
+function palcoRolar(d){const el=document.getElementById('palcoItens');if(el)el.scrollBy({left:d*el.clientWidth*.7,behavior:'smooth'});}
+// tocar numa música da lista só muda o que está na tela grande (não muda a "próxima" no banco)
+function palcoEscolher(id){
+  const prox=palcoProxima();
+  palcoSel=(id==null||(prox&&prox.id===id))?null:id;
+  palcoUltimoRolado=null;
+  palcoRender();
+}
+function palcoAbrir(){
+  const el=document.getElementById('palcoScreen');
+  el.classList.add('open');palcoAberto=true;palcoSel=null;palcoUltimoRolado=null;
+  palcoEntrouTela=false;
+  try{if(el.requestFullscreen)el.requestFullscreen().then(()=>{palcoEntrouTela=true;palcoRender();}).catch(()=>{});}catch(e){}
+  palcoRender();palcoCarregar();
+  clearInterval(palcoPoll);palcoPoll=setInterval(palcoCarregar,15000);
+  if(!palcoCh&&!DEMO&&sb){palcoCh=sb.channel('palco-domingo').on('postgres_changes',{event:'*',schema:'public',table:'musica_playlist'},()=>palcoCarregar()).subscribe();}
+}
+function palcoFechar(){
+  palcoAberto=false;
+  clearInterval(palcoPoll);palcoPoll=null;
+  if(palcoCh){try{sb.removeChannel(palcoCh);}catch(e){}palcoCh=null;}
+  document.getElementById('palcoScreen').classList.remove('open');
+  try{if(document.fullscreenElement)document.exitFullscreen();}catch(e){}
+}
+function palcoTelaCheiaBotao(){
+  try{const el=document.getElementById('palcoScreen');if(el.requestFullscreen)el.requestFullscreen().then(()=>{palcoEntrouTela=true;palcoRender();}).catch(()=>{});}catch(e){}
+}
+// Esc na tela cheia: o navegador sai da tela cheia e o palco fecha junto
+document.addEventListener('fullscreenchange',()=>{
+  if(!palcoAberto)return;
+  if(!document.fullscreenElement&&palcoEntrouTela)palcoFechar();
+  else palcoRender();
+});
+document.addEventListener('keydown',e=>{
+  if(!palcoAberto)return;
+  if(e.key==='Escape'){palcoFechar();}
+  else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    const i=palcoItens.findIndex(mp=>mp===palcoAtual());
+    const j=Math.min(palcoItens.length-1,Math.max(0,(i<0?0:i)+(e.key==='ArrowRight'?1:-1)));
+    if(palcoItens[j])palcoEscolher(palcoItens[j].id);
+  }
+});
+window.addEventListener('online',()=>{if(palcoAberto)palcoRender();});
+window.addEventListener('offline',()=>{if(palcoAberto)palcoRender();});
 
 /* Pedidos dos cantores ("Quero cantar no próximo domingo", feitos no Portal dos Cantores).
    Aparecem só na playlist Domingo, numa seção separada abaixo das músicas. */
@@ -4868,8 +5155,9 @@ async function openPlaylistDetail(id,title,publico){
   document.getElementById('clearTodayPlaylistBtn').style.display=isToday?'inline-flex':'none';
   // botão secreto: tocar no título "Domingo" abre a janela flutuante (sem nenhum sinal visual na tela)
   const tituloEl=document.getElementById('detailTitle');
-  tituloEl.onclick=(isToday&&pipSuportado())?pipAbrir:null;
-  if(isToday&&pipSuportado()){try{pipPreparar();}catch(e){}}
+  // notebook: tela grande (palco); celular/tablet: janela flutuante como antes
+  tituloEl.onclick=isToday?()=>{if(palcoDesktop())palcoAbrir();else if(pipSuportado())pipAbrir();}:null;
+  if(isToday&&!palcoDesktop()&&pipSuportado()){try{pipPreparar();}catch(e){}}
   tituloEl.style.userSelect=isToday?'none':'';
   tituloEl.style.webkitUserSelect=isToday?'none':'';
   tituloEl.style.webkitTouchCallout=isToday?'none':'';
@@ -5974,7 +6262,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
 
 /* Atualização automática: o iPhone/Android mantêm o app aberto em segundo plano sem recarregar.
    Ao abrir/voltar, compara a versão em uso com a publicada e recarrega sozinho se for diferente. */
-const APP_BUILD='1796057858343';
+const APP_BUILD='1796311834270';
 async function verificarNovaVersao(){
   if(APP_BUILD.startsWith('__')||!/^https?:$/.test(location.protocol)||location.hash==='#telao')return;
   if(document.querySelector('.modal-overlay.open'))return;
