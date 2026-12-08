@@ -477,7 +477,9 @@
       font-family:Poppins,'Segoe UI',system-ui,-apple-system,sans-serif;
       background:radial-gradient(ellipse 75% 45% at 100% 38%,rgba(79,43,214,.42),transparent 62%),radial-gradient(ellipse 70% 40% at 0% 48%,rgba(124,58,237,.34),transparent 62%),radial-gradient(ellipse 60% 40% at 50% 110%,rgba(59,30,160,.35),transparent 70%),#050a1f}
     #palcoScreen.open{display:flex}
-    .palco-top{display:flex;align-items:center;gap:clamp(12px,1.6vw,28px);padding:clamp(12px,1.8vh,22px) clamp(16px,2.4vw,40px);border-bottom:1px solid rgba(120,140,255,.14);background:rgba(5,10,31,.55);flex-shrink:0}
+    .palco-top{display:flex;align-items:center;gap:clamp(12px,1.6vw,28px);padding:clamp(12px,1.8vh,22px) clamp(16px,2.4vw,40px);border-bottom:1px solid rgba(120,140,255,.14);background:rgba(5,10,31,.55);flex-shrink:0;position:relative}
+    .palco-relogio{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:clamp(1.5rem,2.6vw,2.9rem);font-weight:800;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:#e0e7ff;text-shadow:0 0 22px rgba(139,92,246,.45);pointer-events:none}
+    @media(max-width:860px){.palco-relogio{display:none}}
     .palco-brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:clamp(1.1rem,1.6vw,1.7rem)}
     .palco-brand img{width:clamp(34px,3.2vw,52px);height:clamp(34px,3.2vw,52px);border-radius:12px}
     .palco-sep{width:1px;align-self:stretch;background:rgba(120,140,255,.2);margin:4px 4px}
@@ -1579,6 +1581,7 @@
       <div><b>Domingo</b><span>Repertório do culto</span></div>
     </div>
     <div class="palco-flex"></div>
+    <div class="palco-relogio" id="palcoRelogio" aria-label="Hora atual">--:--</div>
     <div class="palco-online" id="palcoOnline"><i></i><span>Online</span></div>
     <button class="palco-btn" id="palcoBtnTela" onclick="palcoTelaCheiaBotao()" title="Tela cheia">⛶</button>
     <button class="palco-btn" onclick="palcoFechar()" title="Fechar (Esc)">✕</button>
@@ -2088,8 +2091,15 @@ function palcoEscolher(id){
   palcoUltimoRolado=null;
   palcoRender();
 }
+// relógio HH:MM no topo (hora do aparelho, atualizado a cada segundo enquanto o palco está aberto)
+let palcoRelogioTimer=null;
+function palcoRelogioAtualizar(){
+  const el=document.getElementById('palcoRelogio');
+  if(el)el.textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',hour12:false});
+}
 function palcoAbrir(){
   const el=document.getElementById('palcoScreen');
+  palcoRelogioAtualizar();clearInterval(palcoRelogioTimer);palcoRelogioTimer=setInterval(palcoRelogioAtualizar,1000);
   el.classList.add('open');palcoAberto=true;palcoSel=null;palcoUltimoRolado=null;
   palcoEntrouTela=false;
   try{if(el.requestFullscreen)el.requestFullscreen().then(()=>{palcoEntrouTela=true;palcoRender();}).catch(()=>{});}catch(e){}
@@ -2099,6 +2109,7 @@ function palcoAbrir(){
 }
 function palcoFechar(){
   palcoAberto=false;
+  clearInterval(palcoRelogioTimer);palcoRelogioTimer=null;
   clearInterval(palcoPoll);palcoPoll=null;
   if(palcoCh){try{sb.removeChannel(palcoCh);}catch(e){}palcoCh=null;}
   document.getElementById('palcoScreen').classList.remove('open');
@@ -2134,6 +2145,39 @@ function pedidoEhProxima(d, proxAtual){
   const m = proxAtual && proxAtual.musica;
   return !!m && normTitulo(m.titulo) === normTitulo(d.titulo);
 }
+// acha (ou cria) no Nexos a música de um pedido de cantor; a letra guardada no Portal vai junto,
+// para o operador do datashow já ter o texto
+async function pedidoAcharOuCriarMusica(d) {
+  const alvo = normTitulo(d.titulo), autorAlvo = normTitulo(d.artista);
+  // a busca no banco liga para acentos; por isso traz a biblioteca (só título/autor/tom) e compara aqui
+  const achadas = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await sb.from('musica').select('id,titulo,autor,tom').order('id').range(de, de + 999);
+    if (error) throw error;
+    achadas.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  const iguais = achadas.filter(m => normTitulo(m.titulo) === alvo);
+  let musica = iguais.find(m => normTitulo(m.autor) === autorAlvo) || iguais[0] || null;
+  const criada = !musica;
+  let letraPortal = '';
+  try {
+    const { data: pm } = await sb.from('portal_musica').select('id,titulo,letra').eq('cantor_id', d.cantor_id);
+    const dele = (pm || []).find(x => x.id === d.musica_id) || (pm || []).find(x => normTitulo(x.titulo) === alvo);
+    letraPortal = ((dele && dele.letra) || '').trim();
+  } catch (e) {}
+  let letraAdicionada = false;
+  if (criada) {
+    musica = await dbCreateMusica({ titulo: String(d.titulo).trim(), autor: (d.artista || '').trim(), tom: d.tom || null, letra: letraPortal, visto_em: new Date().toISOString() });
+  } else if (letraPortal) {
+    const { data: atual } = await sb.from('musica').select('letra').eq('id', musica.id).single();
+    if (!((atual && atual.letra) || '').trim()) {
+      const { error: eLetra } = await sb.from('musica').update({ letra: letraPortal }).eq('id', musica.id);
+      if (!eLetra) letraAdicionada = true;
+    }
+  }
+  return { musica, criada, letraPortal, letraAdicionada };
+}
 // ⭐ num pedido de cantor: acha (ou cria) a música no Nexos, põe na playlist Domingo e marca como próxima.
 // Assim ela aparece no Datashow e na janela flutuante dos músicos, e a letra já pode ser preparada.
 async function pedidoComoProxima(i){
@@ -2142,38 +2186,7 @@ async function pedidoComoProxima(i){
   const btn = document.getElementById('pedidoProx' + i);
   if (btn) btn.disabled = true;
   try {
-    const alvo = normTitulo(d.titulo), autorAlvo = normTitulo(d.artista);
-    // a busca no banco liga para acentos; por isso traz a biblioteca (só título/autor/tom) e compara aqui
-    const achadas = [];
-    for (let de = 0; ; de += 1000) {
-      const { data, error } = await sb.from('musica').select('id,titulo,autor,tom').order('id').range(de, de + 999);
-      if (error) throw error;
-      achadas.push(...(data || []));
-      if (!data || data.length < 1000) break;
-    }
-    const iguais = achadas.filter(m => normTitulo(m.titulo) === alvo);
-    let musica = iguais.find(m => normTitulo(m.autor) === autorAlvo) || iguais[0] || null;
-    let criada = false;
-    if (!musica) {
-      criada = true;
-    }
-    // a letra que o cantor guardou no Portal vai junto, para o operador do datashow já ter o texto
-    let letraPortal = '';
-    try {
-      const { data: pm } = await sb.from('portal_musica').select('id,titulo,letra').eq('cantor_id', d.cantor_id);
-      const dele = (pm || []).find(x => x.id === d.musica_id) || (pm || []).find(x => normTitulo(x.titulo) === alvo);
-      letraPortal = ((dele && dele.letra) || '').trim();
-    } catch (e) {}
-    let letraAdicionada = false;
-    if (criada) {
-      musica = await dbCreateMusica({ titulo: String(d.titulo).trim(), autor: (d.artista || '').trim(), tom: d.tom || null, letra: letraPortal, visto_em: new Date().toISOString() });
-    } else if (letraPortal) {
-      const { data: atual } = await sb.from('musica').select('letra').eq('id', musica.id).single();
-      if (!((atual && atual.letra) || '').trim()) {
-        const { error: eLetra } = await sb.from('musica').update({ letra: letraPortal }).eq('id', musica.id);
-        if (!eLetra) letraAdicionada = true;
-      }
-    }
+    const { musica, criada, letraPortal, letraAdicionada } = await pedidoAcharOuCriarMusica(d);
     let item = (currentPLItems || []).find(mp => mp.musica_id === musica.id && !musicaDeOutroDomingo(mp));
     if (!item) ({ item } = await dbAddOrRefreshTodaySong(musica.id));
     await dbSetTocando(item.id);
@@ -2189,6 +2202,47 @@ async function pedidoComoProxima(i){
     toast('Erro: ' + e.message, 'error');
     if (btn) btn.disabled = false;
   }
+}
+// Pedido novo de um cantor entra SOZINHO na playlist Domingo (sem precisar do ⭐), em qualquer aparelho com o Nexos aberto.
+// Cada pedido é "reservado" no banco (adicionado_playlist_em) por um único aparelho; se o líder tirar a música da
+// playlist depois, ela não volta sozinha.
+let pedidosAutoOcupado = false, pedidosAutoCh = null, pedidosAutoTimer = null;
+async function pedidosCantoresAutoAdicionar() {
+  if (DEMO || !sb || pedidosAutoOcupado) return;
+  pedidosAutoOcupado = true;
+  try {
+    const domingo = domingoDoCiclo(getLocalDateKey());
+    const { data, error } = await sb.from('portal_domingo').select('*, cantor:cantor_id(nome)')
+      .eq('domingo', domingo).is('adicionado_playlist_em', null).order('created_at');
+    if (error || !data || !data.length) return;   // recurso ainda não instalado no banco, ou nada novo
+    for (const d of data) {
+      const { data: reservado, error: eRes } = await sb.from('portal_domingo')
+        .update({ adicionado_playlist_em: new Date().toISOString() })
+        .eq('id', d.id).is('adicionado_playlist_em', null).select('id');
+      if (eRes || !reservado || !reservado.length) continue;   // outro aparelho já cuidou deste pedido
+      try {
+        const { musica, criada } = await pedidoAcharOuCriarMusica(d);
+        const playlist = await dbGetOrCreateHojePlaylist();
+        const itens = await dbGetPlaylistMusicas(playlist.id);
+        if (!itens.some(mp => mp.musica_id === musica.id && !musicaDeOutroDomingo(mp))) await dbAddOrRefreshTodaySong(musica.id);
+        toast(`🎤 ${d.cantor ? d.cantor.nome : 'Cantor'} pediu "${d.titulo}": já está na playlist de Domingo${criada ? ' (hino novo)' : ''}`, 'info');
+      } catch (e) {
+        await sb.from('portal_domingo').update({ adicionado_playlist_em: null }).eq('id', d.id);   // tenta de novo depois
+      }
+    }
+  } catch (e) {
+  } finally {
+    pedidosAutoOcupado = false;
+  }
+}
+function pedidosCantoresAutoIniciar() {
+  if (DEMO || !sb || pedidosAutoCh) return;
+  pedidosAutoCh = sb.channel('pedidos-auto')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'portal_domingo' }, () => pedidosCantoresAutoAdicionar())
+    .subscribe();
+  pedidosAutoTimer = setInterval(() => { if (!document.hidden) pedidosCantoresAutoAdicionar(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pedidosCantoresAutoAdicionar(); });
+  pedidosCantoresAutoAdicionar();
 }
 async function carregarPedidosCantores() {
   const box = document.getElementById('pedidosCantoresBox');
@@ -2578,22 +2632,19 @@ function domingoDoCiclo(dateKey){
 function musicaDeOutroDomingo(mp){
   return !mp.adicionado_em||domingoDoCiclo(mp.adicionado_em)<getLocalDateKey();
 }
-// A playlist Domingo nunca junta dois domingos:
-//  - assim que há música para o próximo domingo, as do domingo passado são limpas;
-//  - enquanto ainda não há, as do domingo passado ficam (em cinza) e as mais antigas que isso já somem.
-function domingoLimiteAntigas(){
-  const [y,m,d]=domingoDoCiclo(getLocalDateKey()).split('-').map(Number);
-  const dt=new Date(y,m-1,d-7);
+// As músicas de um domingo ficam visíveis (em cinza, no fim da lista) até o sábado seguinte, para o líder
+// conferir o que foi tocado. No domingo seguinte elas somem (e são apagadas da playlist, depois de contadas).
+function somaDias(dateKey,dias){
+  const [y,m,d]=String(dateKey).slice(0,10).split('-').map(Number);
+  const dt=new Date(y,m-1,d+dias);
   const pad=v=>String(v).padStart(2,'0');
   return `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;
 }
 function musicaMuitoAntiga(mp){
-  return !mp.adicionado_em||domingoDoCiclo(mp.adicionado_em)<domingoLimiteAntigas();
+  return !mp.adicionado_em||getLocalDateKey()>=somaDias(domingoDoCiclo(mp.adicionado_em),7);
 }
 function domingosParaLimpar(items){
-  items=items||[];
-  const temDoProximo=items.some(mp=>!musicaDeOutroDomingo(mp));
-  return items.filter(temDoProximo?musicaDeOutroDomingo:musicaMuitoAntiga);
+  return (items||[]).filter(musicaMuitoAntiga);
 }
 async function dbLimparDomingosAnteriores(playlistId,items){
   if(!items)items=await dbGetPlaylistMusicas(playlistId);
@@ -4663,7 +4714,7 @@ function renderPlaylistDetail(items){
       <td><div class="order-badge ${proxima?'playing-now':''}">${numeros.get(mp.id)||mp.ordem}</div></td>
       <td class="td-title clickable" onclick="openLetra(${m.id})">${esc(m.titulo||`#${mp.musica_id}`)}
         ${proxima?'<div style="margin-top:3px;font-size:.74rem;color:var(--teal);font-weight:600">⭐ Próxima</div>':''}
-        ${stale?'<div style="margin-top:3px;font-size:.7rem">De outro dia</div>':''}
+        ${stale?'<div style="margin-top:3px;font-size:.7rem">Domingo passado</div>':''}
       </td>
       <td class="hide-mobile">${m.tom?`<span class="tom-badge">${esc(m.tom)}</span>`:'—'}</td>
       <td class="hide-mobile">${esc(m.autor||'—')}</td>
@@ -5721,7 +5772,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
 
 /* Atualização automática: o iPhone/Android mantêm o app aberto em segundo plano sem recarregar.
    Ao abrir/voltar, compara a versão em uso com a publicada e recarrega sozinho se for diferente. */
-const APP_BUILD='1796321127797';
+const APP_BUILD='1796743492153';
 async function verificarNovaVersao(){
   if(APP_BUILD.startsWith('__')||!/^https?:$/.test(location.protocol)||location.hash==='#telao')return;
   if(document.querySelector('.modal-overlay.open'))return;
@@ -5760,6 +5811,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)verificarN
   await loadHomeStats();
   startHomeRealtime();
   await refreshUpdateBadge();
+  pedidosCantoresAutoIniciar();
   setInterval(checkConn,60000);
   setInterval(updateHomeRelativeTime,60000);
 
