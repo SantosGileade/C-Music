@@ -196,8 +196,7 @@
     .letra-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:rgba(255,255,255,.3);gap:14px}
     .letra-empty-icon{font-size:3rem}
     /* quero cantar no próximo domingo */
-    .pill-dom{margin-top:8px;padding:6px 12px;border-radius:99px;font-size:.76rem;font-weight:700;background:rgba(139,92,246,.16);color:#c4b0ff;border:1px solid rgba(139,92,246,.45)}
-    .pill-dom.on{background:linear-gradient(135deg,var(--accent),var(--violet));color:#fff;border-color:transparent}
+    .icon-btn.ativo{background:linear-gradient(135deg,var(--accent),var(--violet));color:#fff;border-color:transparent}
     .domingo-card{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,rgba(102,153,217,.16),rgba(139,92,246,.22));border:1px solid rgba(139,92,246,.45);border-radius:var(--radius);padding:12px 14px;margin-bottom:14px}
     .domingo-card .item-main{min-width:0}
     /* modal */
@@ -469,7 +468,7 @@ function abrirCantor(cid){ir('#cantor-'+cid);}
 /* =====================================================================
    2. PERFIL DO CANTOR + BIBLIOTECA
    ===================================================================== */
-let bib={cantor:null,musicas:[],filtro:'todas',busca:'',ensaiadas:new Set(),domingo:null,domingoData:null,domingoOk:false};
+let bib={cantor:null,musicas:[],filtro:'todas',busca:'',ensaiadas:new Set(),agendadas:new Map(),ensOk:false,domingo:null,domingoData:null,domingoOk:false};
 async function viewCantor(cid,id){
   if(!cid){ir('#cantores');return;}
   const [rc,rm]=await Promise.all([
@@ -478,9 +477,12 @@ async function viewCantor(cid,id){
   ]);
   if(rc.error)throw rc.error;if(rm.error)throw rm.error;
   if(!atual(id))return;
-  if(!rc.data){$('view').innerHTML='<div class="vazio">Cantor não encontrado.</div>';return;}
-  bib={cantor:rc.data,musicas:rm.data||[],filtro:'todas',busca:'',ensaiadas:new Set(),domingo:null,domingoData:null,domingoOk:false};
-  if(cid===eu){await carregarDomingoCantor(cid);if(!atual(id))return;}
+  if(!rc.data){
+    if(cid===eu){eu=null;lsSet(LS_EU,null);ir('#cantores');return;}   // o cantor deste aparelho foi removido: volta para a lista
+    $('view').innerHTML='<div class="vazio">Cantor não encontrado.</div>';return;
+  }
+  bib={cantor:rc.data,musicas:rm.data||[],filtro:'todas',busca:'',ensaiadas:new Set(),agendadas:new Map(),ensOk:false,domingo:null,domingoData:null,domingoOk:false};
+  if(cid===eu){await carregarEnsaiosCantor(cid);await carregarDomingoCantor(cid);if(!atual(id))return;}
   const meu=bib.cantor.id===eu;
   $('view').innerHTML=`
     <div class="perfil-topo">${avatar(bib.cantor,true)}
@@ -526,10 +528,9 @@ function renderBib(){
         <div class="item-titulo">${esc(m.titulo)}</div>
         <div class="item-sub">${m.artista?`<span>${esc(m.artista)}</span>`:''}${m.tom?`<span class="tom-badge">${esc(m.tom)}</span>`:''}
           ${bib.filtro==='todas'?`<span class="cat ${m.categoria==='ja_canto'?'ja':'quero'}">${m.categoria==='ja_canto'?'Já canto':'Quero ensaiar'}</span>`:''}</div>
-        ${meu&&bib.domingoOk&&bib.ensaiadas.has(chaveMusica(m.titulo,m.artista))?(()=>{const no=bib.domingo&&chaveMusica(bib.domingo.titulo,bib.domingo.artista)===chaveMusica(m.titulo,m.artista);
-          return `<button class="pill-dom${no?' on':''}" onclick="event.stopPropagation();alternarDomingo(${m.id})">${no?'✓ Vou cantar no domingo':'🎤 Quero cantar no domingo'}</button>`;})():''}
+        ${meu?chipProximoEnsaio(m)+chipDomingo(m):''}
       </div>
-      ${meu?`<button class="icon-btn" title="Editar" aria-label="Editar" onclick="event.stopPropagation();abrirFormMusica(${m.id})">${ICON_EDIT}</button>
+      ${meu?`${botaoProximoEnsaio(m)}${botaoDomingo(m)}<button class="icon-btn" title="Editar" aria-label="Editar" onclick="event.stopPropagation();abrirFormMusica(${m.id})">${ICON_EDIT}</button>
       <button class="icon-btn perigo" title="Remover" aria-label="Remover" onclick="event.stopPropagation();removerMusica(${m.id})">${ICON_DEL}</button>`:''}
     </div>`).join('')
     :`<div class="vazio">${bib.musicas.length?'Nenhuma música encontrada.':(meu?'Você ainda não cadastrou músicas.<br>Toque no + para adicionar a primeira.':'Este cantor ainda não cadastrou músicas.')}</div>`;
@@ -564,17 +565,27 @@ function limparBuscaBib(){bib.busca='';const i=$('bibBusca');if(i)i.value='';ren
 const fmtDiaMes=s=>{const [,m,d]=String(s||'').split('-');return d&&m?`${d}/${m}`:'';};
 async function carregarDomingoCantor(cid){
   try{
-    const [rs,rd,rp]=await Promise.all([
-      sb.from('portal_selecao').select('titulo,artista,ensaio:ensaio_id(status,data_hora)').eq('cantor_id',cid),
+    const [rd,rp]=await Promise.all([
       sb.from('portal_domingo').select('*').eq('cantor_id',cid),
       sb.rpc('portal_proximo_domingo')
     ]);
-    if(rs.error||rd.error||rp.error)throw (rs.error||rd.error||rp.error);
-    bib.ensaiadas=conjuntoEnsaiadas(rs.data);
+    if(rd.error||rp.error)throw (rd.error||rp.error);
     bib.domingoData=rp.data;
     bib.domingo=(rd.data||[]).find(d=>d.domingo===rp.data)||null;
     bib.domingoOk=true;
   }catch(e){bib.domingoOk=false;}   // recurso ainda não instalado no banco: some da tela, sem atrapalhar
+}
+// botão rápido: só em músicas que o cantor já ensaiou. Um toque pede para cantar no próximo domingo
+// (e a música já entra na playlist Domingo do líder); outro toque desfaz o pedido
+const ICON_DOMINGO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
+const ehDomingo=m=>!!(bib.domingo&&chaveMusica(bib.domingo.titulo,bib.domingo.artista)===chaveMusica(m.titulo,m.artista));
+function botaoDomingo(m){
+  if(!(bib.domingoOk&&bib.ensaiadas.has(chaveMusica(m.titulo,m.artista))))return '';
+  const on=ehDomingo(m);
+  return `<button class="icon-btn${on?' ativo':''}" title="${on?'Tirar pedido do domingo':'Quero cantar no próximo domingo'}" aria-label="Cantar no próximo domingo" onclick="event.stopPropagation();alternarDomingo(${m.id})">${ICON_DOMINGO}</button>`;
+}
+function chipDomingo(m){
+  return ehDomingo(m)&&bib.domingoOk?`<div class="item-sub"><span class="cat quero">🎤 Vou cantar no domingo (${esc(fmtDiaMes(bib.domingoData))})</span></div>`:'';
 }
 async function alternarDomingo(mid){
   const m=bib.musicas.find(x=>x.id===mid);if(!m)return;
@@ -593,13 +604,71 @@ async function alternarDomingo(mid){
     renderBib();return;
   }
   bib.domingo=r.data;renderBib();
-  toast(trocou?'Música trocada para o próximo domingo!':'Marcada para cantar no próximo domingo!','ok');
+  toast(trocou?'Música trocada! Já aparece na playlist do líder.':'Pedido enviado! A música já aparece na playlist de domingo do líder.','ok');
 }
 async function removerDomingo(){
   if(!bib.domingo)return;
   const {error}=await sb.from('portal_domingo').delete().eq('id',bib.domingo.id).eq('cantor_id',eu);
   if(error){toast('Não foi possível remover.','erro');return;}
   bib.domingo=null;renderBib();toast('Pedido removido.');
+}
+
+/* ---------- "Próximo ensaio" (só músicas ainda não ensaiadas) ----------
+   Toque no botão: a música entra no primeiro ensaio marcado em que ainda dá para escolher (e em que o cantor
+   ainda não tem música). Se não há ensaio assim, fica na fila e entra sozinha quando o líder marcar um. */
+async function carregarEnsaiosCantor(cid){
+  try{
+    const r=await sb.from('portal_selecao').select('titulo,artista,ensaio:ensaio_id(id,status,data_hora)').eq('cantor_id',cid);
+    if(r.error)throw r.error;
+    bib.ensaiadas=conjuntoEnsaiadas(r.data);
+    bib.agendadas=new Map();
+    const agora=Date.now();
+    (r.data||[]).forEach(x=>{
+      const e=x.ensaio;
+      if(!e||e.status!=='agendado'||new Date(e.data_hora).getTime()<agora)return;
+      const k=chaveMusica(x.titulo,x.artista),ant=bib.agendadas.get(k);
+      if(!ant||e.data_hora<ant)bib.agendadas.set(k,e.data_hora);
+    });
+    bib.ensOk=true;
+  }catch(e){bib.ensOk=false;}
+}
+// o botão só aparece se a música ainda não foi ensaiada, não está num ensaio marcado e o recurso está instalado no banco
+function podeProximoEnsaio(m){
+  return bib.ensOk&&('proximo_ensaio_em' in m)&&!bib.ensaiadas.has(chaveMusica(m.titulo,m.artista))&&!bib.agendadas.has(chaveMusica(m.titulo,m.artista));
+}
+const ICON_ENSAIO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>';
+function botaoProximoEnsaio(m){
+  if(!podeProximoEnsaio(m))return '';
+  const fila=!!m.proximo_ensaio_em;
+  return `<button class="icon-btn${fila?' ativo':''}" title="${fila?'Tirar da fila do próximo ensaio':'Próximo ensaio'}" aria-label="Próximo ensaio" onclick="event.stopPropagation();proximoEnsaioMusica(${m.id})">${ICON_ENSAIO}</button>`;
+}
+function chipProximoEnsaio(m){
+  const ag=bib.agendadas.get(chaveMusica(m.titulo,m.artista));
+  if(ag)return `<div class="item-sub"><span class="cat ja">📅 No ensaio de ${esc(fmtCurta(ag))}</span></div>`;
+  if(podeProximoEnsaio(m)&&m.proximo_ensaio_em)return '<div class="item-sub"><span class="cat amarelo">⏳ Na fila: entra no próximo ensaio que for marcado</span></div>';
+  return '';
+}
+async function proximoEnsaioMusica(mid){
+  const m=bib.musicas.find(x=>x.id===mid);if(!m||bib.cantor.id!==eu)return;
+  if(m.proximo_ensaio_em){      // já estava na fila: tira
+    const r=await sb.from('portal_musica').update({proximo_ensaio_em:null}).eq('id',mid).eq('cantor_id',eu).select().single();
+    if(r.error){toast('Não foi possível tirar da fila.','erro');return;}
+    Object.assign(m,r.data);renderBib();toast('Música tirada da fila.');return;
+  }
+  const r=await sb.rpc('portal_proximo_ensaio',{p_musica:mid,p_cantor:eu});
+  if(r.error){
+    toast(/ja_ensaiada/.test(r.error.message||'')?'Essa música você já ensaiou.':'Não foi possível agendar. Tente de novo.','erro');
+    return;
+  }
+  const d=r.data||{};
+  if(d.data_hora){
+    m.proximo_ensaio_em=null;
+    bib.agendadas.set(chaveMusica(m.titulo,m.artista),d.data_hora);
+    renderBib();toast(`Música marcada para o ensaio de ${fmtCurta(d.data_hora)}!`,'ok');
+  }else{
+    m.proximo_ensaio_em=new Date().toISOString();
+    renderBib();toast('Ainda não há ensaio disponível. A música ficou na fila e entra sozinha no próximo ensaio que for marcado.','ok');
+  }
 }
 
 /* ---------- letra em tela cheia ---------- */
@@ -1072,9 +1141,10 @@ sb.channel('portal-listas')
 setInterval(atualizarListas,45000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)atualizarListas();});
 
-// ao abrir o portal, sempre começa na tela com todos os cantores (mesmo que o atalho do celular tenha sido
-// salvo estando dentro de outra tela, como a das músicas de um cantor)
-history.replaceState(null,'','#cantores');
+// ao abrir o portal, quem já se identificou neste aparelho cai direto nas SUAS músicas cadastradas;
+// quem ainda não se identificou começa na tela com todos os cantores (mesmo que o atalho do celular tenha sido
+// salvo estando dentro de outra tela)
+history.replaceState(null,'',eu?'#cantor-'+eu:'#cantores');
 render();
 </script>
 </body>
