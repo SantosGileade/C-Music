@@ -269,6 +269,7 @@ const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const TONS=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B','Cm','Dm','Em','Fm','Gm','Am','Bm'];
 const DIAS_LIMITE=3;                       // a escolha das músicas fecha 3 dias antes do ensaio
+const PORTAL_BUILD='__BUILD__';            // carimbado no deploy (scripts/predeploy.js), igual ao Nexos
 const LS_EU='portal_eu';
 const ICON_EDIT='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m4 16.8-.8 4 4-.8L18.7 8.5l-3.2-3.2L4 16.8Zm16.7-11.1a1 1 0 0 0 0-1.4l-1-1a1 1 0 0 0-1.4 0l-1.5 1.5L20 8l.7-.7Z"/></svg>';
 const ICON_DEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M9 7V4.5h6V7M7.5 7l.7 12h7.6l.7-12M10.5 10.5v5M13.5 10.5v5"/></svg>';
@@ -1257,6 +1258,30 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)atualizarL
 // salvo estando dentro de outra tela)
 history.replaceState(null,'',eu?'#cantor-'+eu:'#cantores');
 render();
+
+/* Atualização automática do PWA: quem já tem o app no celular não precisa reinstalar.
+   O service worker busca sempre da rede primeiro; e, se o Portal ficar aberto em segundo
+   plano, esta checagem compara a versão em uso com a publicada e recarrega sozinho
+   (sem interromper quem está com um formulário aberto). */
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+async function verificarNovaVersaoPortal(){
+  if(PORTAL_BUILD.startsWith('__')||!/^https?:$/.test(location.protocol))return;
+  if($('modal').classList.contains('open')||$('toneModal').classList.contains('open'))return;
+  try{
+    const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});
+    const m=(await r.text()).match(/const PORTAL_BUILD='([^']+)'/);
+    if(!m||m[1]===PORTAL_BUILD)return;
+    const ultima=JSON.parse(sessionStorage.getItem('portal_reload')||'null');
+    if(ultima&&ultima.build===m[1]&&Date.now()-ultima.t<120000)return;
+    sessionStorage.setItem('portal_reload',JSON.stringify({build:m[1],t:Date.now()}));
+    location.reload();
+  }catch(e){}
+}
+setTimeout(verificarNovaVersaoPortal,2500);
+setInterval(()=>{if(!document.hidden)verificarNovaVersaoPortal();},5*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)verificarNovaVersaoPortal();});
 </script>
 </body>
 </html>
