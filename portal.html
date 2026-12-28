@@ -969,7 +969,7 @@ function trocarEuEnsaio(){eu=null;lsSet(LS_EU,null);render();}
 /* =====================================================================
    4. ADMINISTRAÇÃO (senha conferida no servidor)
    ===================================================================== */
-let adm={aba:'selecoes',selecoes:[],cantores:[],ensaios:[],filtroCantor:'',filtroEnsaio:'',canal:null,poll:null};
+let adm={aba:'selecoes',selecoes:[],cantores:[],ensaios:[],filtroCantor:'',filtroEnsaio:'',canal:null,poll:null,cantorMusicasId:null,musicasCantor:[]};
 function sairAdmin(silencioso){
   adminSenha=null;ssSet('portal_admin',null);pararAdmin();
   if(!silencioso)toast('Você saiu da administração.');
@@ -997,6 +997,7 @@ async function viewAdmin(id){
     .on('postgres_changes',{event:'*',schema:'public',table:'portal_selecao'},()=>recarregarAdmin())
     .on('postgres_changes',{event:'*',schema:'public',table:'portal_ensaio'},()=>recarregarAdmin())
     .on('postgres_changes',{event:'*',schema:'public',table:'portal_cantor'},()=>recarregarAdmin())
+    .on('postgres_changes',{event:'*',schema:'public',table:'portal_musica'},()=>recarregarAdmin())
     .subscribe();
   adm.poll=setInterval(()=>{if(!document.hidden)recarregarAdmin();},20000);
 }
@@ -1019,6 +1020,11 @@ async function carregarAdmin(){
   adm.selecoes=a.data||[];adm.cantores=b.data||[];adm.ensaios=c.data||[];
   const cont=await Promise.all(adm.cantores.map(x=>sb.from('portal_musica').select('id',{count:'exact',head:true}).eq('cantor_id',x.id).then(r=>[x.id,r.count||0])));
   adm.contagem=Object.fromEntries(cont);
+  if(adm.cantorMusicasId){
+    const m=await sb.from('portal_musica').select('*').eq('cantor_id',adm.cantorMusicasId).order('titulo');
+    if(m.error)throw m.error;
+    adm.musicasCantor=m.data||[];
+  }
 }
 let recarregando=false;
 async function recarregarAdmin(){
@@ -1029,11 +1035,13 @@ async function recarregarAdmin(){
 function renderAdmin(){
   const abas=[['selecoes','Músicas dos cantores'],['ensaios','Ensaios'],['cantores','Cantores']];
   let corpo='';
-  if(adm.aba==='selecoes')corpo=admSelecoes();else if(adm.aba==='ensaios')corpo=admEnsaios();else corpo=admCantores();
+  if(adm.aba==='selecoes')corpo=admSelecoes();else if(adm.aba==='ensaios')corpo=admEnsaios();
+  else if(adm.aba==='cantorMusicas')corpo=admMusicasCantor();else corpo=admCantores();
   $('view').innerHTML=`
     <div class="linha-acoes" style="margin-bottom:6px"><div class="view-title" style="margin:0;flex:1">Administração</div>
+      <button class="btn btn-ghost btn-sm" onclick="abrirTrocarSenhaAdmin()">Trocar senha</button>
       <button class="btn btn-ghost btn-sm" onclick="sairAdmin()">Sair</button></div>
-    <div class="abas">${abas.map(([k,t])=>`<button class="chip${adm.aba===k?' on':''}" onclick="adm.aba='${k}';renderAdmin()">${t}</button>`).join('')}</div>${corpo}`;
+    <div class="abas">${abas.map(([k,t])=>`<button class="chip${adm.aba===k||(adm.aba==='cantorMusicas'&&k==='cantores')?' on':''}" onclick="adm.aba='${k}';renderAdmin()">${t}</button>`).join('')}</div>${corpo}`;
 }
 function admSelecoes(){
   const lista=adm.selecoes.filter(s=>(!adm.filtroCantor||String(s.cantor_id)===adm.filtroCantor)&&(!adm.filtroEnsaio||String(s.ensaio_id)===adm.filtroEnsaio));
@@ -1066,9 +1074,104 @@ function admCantores(){
     <div class="lista">${adm.cantores.length?adm.cantores.map(c=>`
       <div class="item">${avatar(c)}<div class="item-main"><div class="item-titulo">${esc(c.nome)}</div>
         <div class="item-sub"><span>${(adm.contagem||{})[c.id]||0} músicas</span>${c.ativo?'':'<span class="cat cinza">Inativo</span>'}</div></div>
+        <button class="btn btn-ghost btn-sm" onclick="abrirMusicasCantor(${c.id})" title="Ver e adicionar músicas deste cantor">Músicas</button>
         <button class="icon-btn" aria-label="Editar" onclick="abrirFormCantor(${c.id})">${ICON_EDIT}</button>
         <button class="icon-btn perigo" aria-label="Excluir" onclick="excluirCantor(${c.id})">${ICON_DEL}</button></div>`).join('')
       :'<div class="vazio">Nenhum cantor cadastrado.<br>Toque no + para cadastrar o primeiro.</div>'}</div>`;
+}
+
+/* ---------- músicas de um cantor (admin adiciona sem ser o cantor) ---------- */
+async function abrirMusicasCantor(cid){
+  adm.cantorMusicasId=cid;adm.aba='cantorMusicas';adm.musicasCantor=[];
+  renderAdmin();
+  try{await carregarAdmin();if(adm.aba==='cantorMusicas'&&adm.cantorMusicasId===cid)renderAdmin();}
+  catch(e){toast('Não foi possível carregar as músicas.','erro');}
+}
+function admMusicasCantor(){
+  const c=adm.cantores.find(x=>x.id===adm.cantorMusicasId);
+  if(!c)return '<div class="vazio">Cantor não encontrado.</div>';
+  const lista=adm.musicasCantor||[];
+  return `<div class="linha-acoes"><button class="btn btn-ghost btn-sm" onclick="adm.aba='cantores';adm.cantorMusicasId=null;renderAdmin()">← Cantores</button>
+      <div class="view-sub" style="margin:0;flex:1">Biblioteca de <b>${esc(c.nome)}</b> — adicione músicas para ele aqui.</div>
+      <button class="btn btn-primary btn-add" onclick="abrirFormMusicaAdmin()" aria-label="Adicionar música para ${esc(c.nome)}" title="Adicionar música">+</button></div>
+    <div class="perfil-sub" style="margin-bottom:10px">${lista.length} ${lista.length===1?'música':'músicas'}</div>
+    <div class="lista">${lista.length?lista.map(m=>`
+      <div class="item"><div class="item-main"><div class="item-titulo">${esc(m.titulo)}</div>
+        <div class="item-sub">${m.artista?`<span>${esc(m.artista)}</span>`:''}${m.tom?`<span class="tom-badge">${esc(m.tom)}</span>`:''}<span class="cat ${m.categoria==='ja_canto'?'ja':'quero'}">${m.categoria==='ja_canto'?'Já canto':'Quero ensaiar'}</span></div></div>
+        <button class="icon-btn" aria-label="Editar" onclick="abrirFormMusicaAdmin(${m.id})">${ICON_EDIT}</button>
+        <button class="icon-btn perigo" aria-label="Excluir" onclick="excluirMusicaAdmin(${m.id})">${ICON_DEL}</button></div>`).join('')
+      :'<div class="vazio">Nenhuma música ainda.<br>Toque no + para adicionar a primeira para este cantor.</div>'}</div>`;
+}
+function abrirFormMusicaAdmin(mid){
+  const c=adm.cantores.find(x=>x.id===adm.cantorMusicasId);if(!c)return;
+  const m=mid?(adm.musicasCantor||[]).find(x=>x.id===mid):null;
+  window._musicaAdminEditando=mid||null;
+  abrirModal(`<h2>${m?'Editar música':'Adicionar música'}</h2><p class="sub">Ela entra na biblioteca de <b>${esc(c.nome)}</b>.</p>
+    <label class="campo">Título *</label>
+    <input class="form-input" id="faTitulo" maxlength="200" placeholder="Nome da música" value="${esc(m?m.titulo:'')}" autocomplete="off">
+    <label class="campo">Artista <small>(opcional)</small></label>
+    <input class="form-input" id="faArtista" maxlength="200" placeholder="Quem canta / compôs" value="${esc(m?m.artista:'')}" autocomplete="off">
+    <label class="campo">Tom <small>(opcional)</small></label>
+    ${campoTom('faTom',m?m.tom:'')}
+    <label class="campo">Categoria</label>
+    <div class="seg" id="faCat"><button type="button" data-v="ja_canto" class="${!m||m.categoria==='ja_canto'?'on':''}" onclick="escolherCatAdmin('ja_canto')">Já canto</button>
+      <button type="button" data-v="quero_ensaiar" class="${m&&m.categoria==='quero_ensaiar'?'on':''}" onclick="escolherCatAdmin('quero_ensaiar')">Quero ensaiar</button></div>
+    <label class="campo">Letra <small>(opcional)</small></label>
+    <textarea class="form-input" id="faLetra" maxlength="30000" placeholder="Cole a letra aqui, se quiser">${esc(m?m.letra:'')}</textarea>
+    <div class="modal-acoes"><button class="btn btn-ghost" onclick="fecharModal()">Cancelar</button>
+    <button class="btn btn-primary" id="faSalvar" onclick="salvarMusicaAdmin()">Salvar</button></div>`);
+  setTimeout(()=>{if(!m)$('faTitulo').focus();},150);
+}
+function escolherCatAdmin(v){document.querySelectorAll('#faCat button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));}
+async function salvarMusicaAdmin(){
+  const titulo=$('faTitulo').value.trim();
+  if(!titulo){toast('O título é obrigatório.','erro');$('faTitulo').focus();return;}
+  const artista=$('faArtista').value.trim()||null;
+  const dup=(adm.musicasCantor||[]).find(m=>m.id!==window._musicaAdminEditando&&normaliza(m.titulo)===normaliza(titulo)&&normaliza(m.artista)===normaliza(artista));
+  if(dup){toast('Este cantor já tem essa música na biblioteca.','erro');return;}
+  const btn=$('faSalvar');btn.disabled=true;btn.textContent='Salvando…';
+  const {error}=await sb.rpc('portal_admin_salvar_musica',{p_senha:adminSenha,p_id:window._musicaAdminEditando,
+    p_cantor_id:adm.cantorMusicasId,p_titulo:titulo,p_artista:artista,p_tom:$('faTom').dataset.tom||null,
+    p_letra:$('faLetra').value.trim()||null,p_categoria:document.querySelector('#faCat button.on').dataset.v});
+  if(error){btn.disabled=false;btn.textContent='Salvar';
+    toast(error.code==='23505'?'Este cantor já tem essa música na biblioteca.':tratarErro(error),'erro');return;}
+  fecharModal();toast(window._musicaAdminEditando?'Música atualizada!':'Música adicionada!','ok');
+  await carregarAdmin();renderAdmin();
+}
+function excluirMusicaAdmin(mid){
+  const m=(adm.musicasCantor||[]).find(x=>x.id===mid);if(!m)return;
+  confirmar('Remover música?',`"${m.titulo}" sai da biblioteca deste cantor. As escolhas já enviadas para ensaios continuam registradas.`,'Remover',async()=>{
+    const {error}=await sb.rpc('portal_admin_excluir_musica',{p_senha:adminSenha,p_id:mid});
+    if(error){toast(tratarErro(error,'Não foi possível remover.'),'erro');return;}
+    toast('Música removida.');await carregarAdmin();renderAdmin();
+  });
+}
+/* ---------- trocar a senha da administração ---------- */
+function abrirTrocarSenhaAdmin(){
+  abrirModal(`<h2>Trocar senha</h2><p class="sub">A senha nova vale para entrar na administração em qualquer aparelho.</p>
+    <label class="campo">Senha atual</label>
+    <input class="form-input" id="tsAtual" type="password" autocomplete="current-password" placeholder="Senha atual">
+    <label class="campo">Senha nova <small>(mínimo 6 caracteres)</small></label>
+    <input class="form-input" id="tsNova" type="password" autocomplete="new-password" placeholder="Senha nova">
+    <label class="campo">Repita a senha nova</label>
+    <input class="form-input" id="tsNova2" type="password" autocomplete="new-password" placeholder="Repita a senha nova" onkeydown="if(event.key==='Enter')trocarSenhaAdmin()">
+    <div class="modal-acoes"><button class="btn btn-ghost" onclick="fecharModal()">Cancelar</button>
+    <button class="btn btn-primary" id="tsSalvar" onclick="trocarSenhaAdmin()">Trocar senha</button></div>`);
+  setTimeout(()=>$('tsAtual').focus(),150);
+}
+async function trocarSenhaAdmin(){
+  const atual=$('tsAtual').value,nova=$('tsNova').value,nova2=$('tsNova2').value;
+  if(!atual){toast('Digite a senha atual.','erro');$('tsAtual').focus();return;}
+  if(nova.length<6){toast('A senha nova precisa de pelo menos 6 caracteres.','erro');$('tsNova').focus();return;}
+  if(nova!==nova2){toast('A senha nova e a repetição não conferem.','erro');$('tsNova2').focus();return;}
+  if(nova===atual){toast('A senha nova é igual à atual.','erro');return;}
+  const btn=$('tsSalvar');btn.disabled=true;btn.textContent='Trocando…';
+  const {data,error}=await sb.rpc('portal_admin_trocar_senha',{p_senha_atual:atual,p_senha_nova:nova});
+  btn.disabled=false;btn.textContent='Trocar senha';
+  if(error){toast(tratarErro(error,'Não foi possível trocar a senha.'),'erro');return;}
+  if(!data){toast('Senha atual incorreta.','erro');$('tsAtual').value='';$('tsAtual').focus();return;}
+  adminSenha=nova;ssSet('portal_admin',nova);
+  fecharModal();toast('Senha trocada! Use a nova da próxima vez que entrar.','ok');
 }
 /* ---------- cantores (admin) ---------- */
 function abrirFormCantor(cid){
